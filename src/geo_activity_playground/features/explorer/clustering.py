@@ -722,6 +722,60 @@ def get_cluster_history_latest_event_index(zoom: int) -> int:
     return int(latest or 0)
 
 
+def get_cluster_history_dates(zoom: int) -> list[dict[str, str | int | None]]:
+    """Compact date-to-event ranges for the history slider.
+
+    Dates use the timestamps stored by GAP, not the browser time zone. Unknown
+    timestamps (and event zero, before any visits) must not acquire a date.
+    """
+    day = sa.func.date(ClusterHistoryEvent.time)
+    rows = DB.session.execute(
+        sa.select(
+            day.label("date"),
+            sa.func.min(ClusterHistoryEvent.event_index).label("first"),
+            sa.func.max(ClusterHistoryEvent.event_index).label("last"),
+        )
+        .where(ClusterHistoryEvent.zoom == zoom)
+        .group_by(day)
+        .order_by(sa.func.min(ClusterHistoryEvent.event_index))
+    )
+    return [
+        {"date": row.date, "first_event_index": row.first, "last_event_index": row.last}
+        for row in rows
+    ]
+
+
+def get_cluster_growth_categories(
+    zoom: int, cutoff: int, current_members: Iterable[tuple[int, int]]
+) -> dict[str, set[tuple[int, int]]]:
+    """Break the current component into the largest former component,
+    already-active tiles that joined it, and newly activated tiles.
+
+    Restrict the historical state to current members so unrelated clusters
+    cannot contribute to the regional history. For equal predecessors choose
+    deterministically by the lowest tile coordinate.
+    """
+    current = set(current_members)
+    earlier = current & get_cluster_tiles_at_cutoff(zoom, cutoff)
+    remaining = set(earlier)
+    old: set[tuple[int, int]] = set()
+    for start in sorted(earlier):
+        if start not in remaining:
+            continue
+        remaining.remove(start)
+        component = {start}
+        queue = [start]
+        while queue:
+            for neighbor in adjacent_to(queue.pop()):
+                if neighbor in remaining:
+                    remaining.remove(neighbor)
+                    component.add(neighbor)
+                    queue.append(neighbor)
+        if len(component) > len(old):
+            old = component
+    return {"old": old, "merged": earlier - old, "new": current - earlier}
+
+
 def get_cluster_tiles_at_cutoff(zoom: int, event_index: int) -> set[tuple[int, int]]:
     """Cluster tiles as of an event index, straight from the activation table.
 

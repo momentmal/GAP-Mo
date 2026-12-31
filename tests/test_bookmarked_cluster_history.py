@@ -105,3 +105,50 @@ def test_bookmark_plot_routes_and_ui(client, app):
     }
     assert client.get("/explorer/17/evolution/bookmark/999.json").status_code == 404
     assert client.get("/explorer/14/evolution/bookmark/1.json").status_code == 404
+
+
+def test_dated_growth_map_compares_selected_region(client, app):
+    _seed_clusters(app)
+    metadata = client.get("/explorer/17/cluster-history/metadata.json").get_json()
+    assert [row["date"] for row in metadata["dates"]] == [
+        "2025-12-29",
+        "2026-01-03",
+        "2026-01-05",
+    ]
+    cutoff = metadata["dates"][0]["last_event_index"]
+    latest = metadata["latest_event_index"]
+    route = "/explorer/17/cluster-history/growth.geojson"
+    early = client.get(f"{route}?bookmark_id=1&event_index={cutoff}").get_json()
+    assert early["counts"] == {"old": 2, "merged": 2, "new": 2}
+    assert early["event_index"] == cutoff
+    assert early["latest_event_index"] == latest
+    assert len(early["features"]) == 6
+    assert {feature["properties"]["delta"] for feature in early["features"]} == {
+        "old",
+        "merged",
+        "new",
+    }
+    assert client.get(f"{route}?bookmark_id=1&event_index={latest}").get_json()[
+        "counts"
+    ] == {"old": 6, "merged": 0, "new": 0}
+    assert client.get(f"{route}?bookmark_id=1&event_index=0").get_json()["counts"] == {
+        "old": 0,
+        "merged": 0,
+        "new": 6,
+    }
+    assert client.get(f"{route}?event_index={cutoff}").get_json()["counts"] == {
+        "old": 10,
+        "merged": 0,
+        "new": 0,
+    }
+    assert client.get(f"{route}?bookmark_id=3").status_code == 404
+    assert client.get(f"{route}?bookmark_id=999").status_code == 404
+    assert (
+        client.get(
+            "/explorer/14/cluster-history/growth.geojson?bookmark_id=1"
+        ).status_code
+        == 404
+    )
+    page = client.get("/explorer/17/server-side").data
+    assert b"Cluster growth to latest visit" in page
+    assert b'type="date"' in page

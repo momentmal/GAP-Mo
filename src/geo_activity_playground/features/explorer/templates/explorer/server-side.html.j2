@@ -32,31 +32,63 @@
 {% if bookmarks %}
 <div class="btn-group mb-3" role="group" aria-label="Cluster bookmarks">
     {% if center.bbox is not none %}
-    <button type="button" class="btn btn-outline-primary" data-center-bbox='{{ center.bbox | safe }}'>Biggest ({{ max_cluster_size }})</button>
+    <button type="button" class="btn btn-outline-primary" data-cluster-bookmark="" data-center-bbox='{{ center.bbox | safe }}'>Biggest ({{ max_cluster_size }})</button>
     {% endif %}
     {% for bookmark in bookmarks %}
-    <button type="button" class="btn btn-outline-primary" data-center-bbox='{{ bookmark.bbox | safe }}'>{{ bookmark.name }} ({{ bookmark.size }})</button>
+    <button type="button" class="btn btn-outline-primary" data-cluster-bookmark="{{ bookmark.id }}" data-center-bbox='{{ bookmark.bbox | safe }}'>{{ bookmark.name }} ({{ bookmark.size }})</button>
     {% endfor %}
 </div>
 {% endif %}
 
 <div class="row mb-3">
     <div class="col">
-        <button type="button" id="load-cluster-history" class="btn btn-outline-primary mb-2">Load Cluster History</button>
-        <div id="cluster-history-controls" class="d-none">
-            <label class="form-label" for="cluster-history-slider">{{ _('Cluster history cutoff') }}: <span
-                    id="cluster-history-value">0</span> / <span id="cluster-history-max">0</span></label>
-            <input
-                class="form-range mb-2"
-                type="range"
-                min="0"
-                max="0"
-                step="1"
-                value="0"
-                id="cluster-history-slider"
-            >
+        {% if not search_active %}
+        <button type="button" id="load-cluster-history" class="btn btn-outline-primary mb-2">{{ _('Load Cluster History') }}</button>
+        <div id="cluster-history-controls" class="d-none"
+            data-before-first="{{ _('Before the first visit') }}"
+            data-unknown-date="{{ _('Date unknown') }}"
+            data-loading="{{ _('Loading cluster history…') }}"
+            data-error="{{ _('Could not load cluster history. Try again.') }}">
+            <label class="form-label fw-semibold" for="cluster-history-slider">
+                {{ _('Cluster history cutoff') }}: <output id="cluster-history-date-label"></output>
+                <span class="text-body-secondary small">(<span id="cluster-history-value">0</span> / <span id="cluster-history-max">0</span> {{ _('explored tiles') }})</span>
+            </label>
+            <input class="form-range mb-2" type="range" min="0" max="0" step="1" value="0" id="cluster-history-slider">
+            <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                <div>
+                    <label class="form-label small mb-1" for="cluster-history-date">{{ _('Start of day (before visits)') }}</label>
+                    <input type="date" class="form-control form-control-sm" id="cluster-history-date">
+                </div>
+                <div>
+                    <label class="form-label small mb-1" for="cluster-history-mode">{{ _('Map view') }}</label>
+                    <select class="form-select form-select-sm" id="cluster-history-mode">
+                        <option value="snapshot">{{ _('Historical snapshot') }}</option>
+                        <option value="growth">{{ _('Cluster growth to latest visit') }}</option>
+                    </select>
+                </div>
+                <div id="cluster-history-bookmark-group" class="d-none">
+                    <label class="form-label small mb-1" for="cluster-history-bookmark">{{ _('Cluster') }}</label>
+                    <select class="form-select form-select-sm" id="cluster-history-bookmark">
+                        <option value="">{{ _('Largest current cluster') }}</option>
+                        {% for bookmark in bookmarks %}
+                        <option value="{{ bookmark.id }}">{{ bookmark.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="close-cluster-history">{{ _('Close history') }}</button>
+            </div>
+            <div id="cluster-history-legend" class="d-none mb-2" aria-live="polite">
+                <div class="d-flex flex-wrap gap-3 small">
+                    <span><span style="color:#71baff">■</span> {{ _('Original cluster') }}: <strong id="cluster-history-old">–</strong></span>
+                    <span><span style="color:#ffa64b">■</span> {{ _('New cluster tiles') }}: <strong id="cluster-history-new">–</strong></span>
+                    <span><span style="color:#e4da6a">■</span> {{ _('Connected former clusters') }}: <strong id="cluster-history-merged">–</strong></span>
+                    <span>{{ _('Latest cluster') }}: <strong id="cluster-history-total">–</strong> (<strong id="cluster-history-growth">–</strong>)</span>
+                </div>
+                <p class="text-body-secondary small mb-0">{{ _('Original cluster is the largest connected predecessor of the selected current cluster at the cutoff. Growth includes former clusters that later joined it.') }}</p>
+            </div>
         </div>
-        <p id="cluster-history-status" class="text-muted small mb-2"></p>
+        <p id="cluster-history-status" class="text-muted small mb-2" role="status"></p>
+        {% endif %}
         <div id="explorer-map" class="mb-1" style="height: min(800px, calc(100vh - 300px));"></div>
         <p class="text-body-secondary small mb-2">{{ _('Right-click or long-press on the map to filter for activities near that point.') }}</p>
         <p class="mb-2">{{ _('Download tiles in visible area:') }}</p>

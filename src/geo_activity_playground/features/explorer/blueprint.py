@@ -62,6 +62,8 @@ from .clustering import (
     compute_tile_evolution,
     get_biggest_cluster_members,
     get_bookmarked_cluster_size_history_df,
+    get_cluster_growth_categories,
+    get_cluster_history_dates,
     get_cluster_history_latest_event_index,
     get_cluster_id_for_tile,
     get_cluster_members,
@@ -771,10 +773,58 @@ def make_explorer_blueprint(
         return Response(geojson_str, mimetype="application/json")
 
     @blueprint.route("/<int:zoom>/cluster-history/metadata.json")
-    def cluster_history_metadata(zoom: int) -> dict[str, int]:
+    def cluster_history_metadata(zoom: int) -> ResponseReturnValue:
+        rebuild_cluster_history_if_stale(zoom)
+        if is_cluster_history_stale(zoom):
+            abort(503)
         return {
             "latest_event_index": get_cluster_history_latest_event_index(zoom),
+            "dates": get_cluster_history_dates(zoom),
         }
+
+    @blueprint.route("/<int:zoom>/cluster-history/growth.geojson")
+    def cluster_history_growth(zoom: int) -> ResponseReturnValue:
+        """Compare a historical cutoff with the current bookmarked component."""
+        bookmark_id = request.args.get("bookmark_id")
+        if bookmark_id is None:
+            members = get_biggest_cluster_members(zoom)
+        else:
+            parsed_id = request.args.get("bookmark_id", type=int)
+            if parsed_id is None or not 0 < parsed_id < 2**63:
+                abort(404)
+            bookmark = DB.session.get(ExplorerTileBookmark, parsed_id)
+            if bookmark is None or bookmark.zoom != zoom:
+                abort(404)
+            representative = get_cluster_id_for_tile(
+                zoom, bookmark.tile_x, bookmark.tile_y
+            )
+            if representative is None:
+                abort(404)
+            members = get_cluster_members(zoom, *representative)
+
+        rebuild_cluster_history_if_stale(zoom)
+        if is_cluster_history_stale(zoom):
+            abort(503)
+        latest = get_cluster_history_latest_event_index(zoom)
+        cutoff = request.args.get("event_index", type=int, default=latest)
+        cutoff = max(0, min(cutoff, latest))
+        categories = get_cluster_growth_categories(zoom, cutoff, members)
+        features = [
+            make_explorer_tile(x, y, {"delta": delta}, zoom)
+            for delta, tiles in categories.items()
+            for x, y in sorted(tiles)
+        ]
+        return Response(
+            geojson.dumps(
+                geojson.FeatureCollection(
+                    features,
+                    counts={delta: len(tiles) for delta, tiles in categories.items()},
+                    event_index=cutoff,
+                    latest_event_index=latest,
+                )
+            ),
+            mimetype="application/json",
+        )
 
     @blueprint.route(
         "/<int:zoom>/cluster-history/activity/<int:activity_id>/diff.geojson"

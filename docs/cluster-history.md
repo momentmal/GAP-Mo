@@ -23,3 +23,7 @@ The same export is also available via the CLI:
 ```bash
 geo-activity-playground --basedir YOUR_BASEDIR explorer-video --zoom 14 --video-width 1920 --video-height 1080 --fps 30
 ```
+
+## Map comparison
+
+Load Cluster History, then use the dated slider or pick a start-of-day date (January 1 shows the state before any visits on that day). Select **Cluster growth to latest visit** and choose a current cluster, including bookmarked regional clusters. Blue shows its largest connected predecessor at the cutoff, orange tiles that became cluster tiles since the cutoff, and yellow pre-existing cluster tiles that were connected to it later. The legend reports their respective counts, the current total and net growth. The historical overlays do not affect your saved basemap/layer preferences; close history to return to the ordinary view. Dates follow the source timestamps; event zero is before the first visit and undated events are shown as unknown.
