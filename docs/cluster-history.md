@@ -8,6 +8,12 @@ Click **Load Cluster History** on the explorer zoom-level page to fetch the hist
 
 The history is loaded on demand (not on page load) to keep the initial map fast for large histories.
 
+## Bookmarked cluster size history
+
+The **Bookmarked cluster history** section below the Tile history graphs shows a separate interactive curve for each cluster bookmark at the current zoom level. This also works for a smaller regional cluster even when the global maximum is somewhere else.
+
+Each curve follows the largest historical connected component within the bookmark's current cluster. If earlier disconnected parts join, the curve jumps to the combined size; it does not count unrelated clusters elsewhere. Hover to inspect the date and size, and scroll to zoom in on a year. January 1 values are included explicitly. The curves are based on the configured explorer activities, not a temporary activity filter.
+
 ## Explorer video export
 
 You can export a time-lapse MP4 of your explorer tile history directly from the Explorer page. Open a zoom-level view and use the **Generate explorer MP4** form to configure width, height, FPS, interpolation, and fade, then start rendering. Once done the file is available for download.

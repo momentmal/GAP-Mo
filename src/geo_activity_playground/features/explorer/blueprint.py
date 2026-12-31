@@ -61,6 +61,7 @@ from .clustering import (
     compute_current_state_for_zoom,
     compute_tile_evolution,
     get_biggest_cluster_members,
+    get_bookmarked_cluster_size_history_df,
     get_cluster_history_latest_event_index,
     get_cluster_id_for_tile,
     get_cluster_members,
@@ -436,6 +437,22 @@ def make_explorer_blueprint(
                 spec = plot_cluster_evolution(get_cluster_size_history_df(zoom))
             case "square":
                 spec = plot_square_evolution(get_square_history_df(zoom))
+        return {"spec": json.loads(spec) if spec else None}
+
+    @blueprint.route("/<int:zoom>/evolution/bookmark/<int:bookmark_id>.json")
+    def bookmark_evolution_plot(zoom: int, bookmark_id: int) -> ResponseReturnValue:
+        bookmark = DB.session.get(ExplorerTileBookmark, bookmark_id)
+        if bookmark is None or bookmark.zoom != zoom:
+            abort(404)
+        rebuild_cluster_history_if_stale(zoom)
+        # Another worker may still be rebuilding. Do not mix stale history
+        # with current cluster membership.
+        if is_cluster_history_stale(zoom):
+            return {"spec": None}
+        history = get_bookmarked_cluster_size_history_df(
+            zoom, (bookmark.tile_x, bookmark.tile_y)
+        )
+        spec = plot_cluster_evolution(history, bookmark.name, _("Cluster size"))
         return {"spec": json.loads(spec) if spec else None}
 
     @blueprint.after_request
@@ -862,18 +879,40 @@ def plot_tile_evolution(tiles: pd.DataFrame) -> str:
     )
 
 
-def plot_cluster_evolution(cluster_evolution: pd.DataFrame) -> str:
+def plot_cluster_evolution(
+    cluster_evolution: pd.DataFrame,
+    title: str | None = None,
+    size_title: str | None = None,
+) -> str:
     if len(cluster_evolution) == 0:
         return ""
-    return to_vega(
-        alt.Chart(cluster_evolution, title=_("Cluster"))
-        .mark_line(interpolate="step-after")
-        .encode(
-            alt.X("time", title=_("Time")),
-            alt.Y("max_cluster_size", title=_("Maximum cluster size")),
-        )
-        .interactive(bind_y=False)
+    size_title = size_title or _("Maximum cluster size")
+    base = alt.Chart(cluster_evolution, title=title or _("Cluster")).encode(
+        alt.X("time:T", title=_("Time")),
+        alt.Y("max_cluster_size:Q", title=size_title),
     )
+    tooltips = [
+        alt.Tooltip("time:T", title=_("Time"), format="%Y-%m-%d %H:%M"),
+        alt.Tooltip("max_cluster_size:Q", title=size_title, format="d"),
+    ]
+    hover = alt.selection_point(
+        fields=["time"], nearest=True, on="pointerover", empty=False, clear="pointerout"
+    )
+    line = base.mark_line(interpolate="step-after")
+    selectors = base.mark_point(opacity=0).add_params(hover)
+    points = base.mark_point(filled=True).encode(
+        opacity=alt.condition(hover, alt.value(1), alt.value(0)), tooltip=tooltips
+    )
+    rule = (
+        alt.Chart(cluster_evolution)
+        .mark_rule(color="gray")
+        .encode(
+            alt.X("time:T", title=_("Time")),
+            opacity=alt.condition(hover, alt.value(0.5), alt.value(0)),
+            tooltip=tooltips,
+        )
+    )
+    return to_vega(alt.layer(line, selectors, points, rule).interactive(bind_y=False))
 
 
 def plot_square_evolution(square_evolution: pd.DataFrame) -> str:
