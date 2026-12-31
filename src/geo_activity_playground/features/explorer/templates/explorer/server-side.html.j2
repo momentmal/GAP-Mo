@@ -75,6 +75,10 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div id="cluster-history-explored-group" class="form-check d-none mb-1">
+                    <input type="checkbox" class="form-check-input" id="cluster-history-explored">
+                    <label class="form-check-label small" for="cluster-history-explored" title="{{ _('All currently explored tiles, independent of the historical cutoff') }}">{{ _('Show explored tiles') }}</label>
+                </div>
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="close-cluster-history">{{ _('Close history') }}</button>
             </div>
             <div id="cluster-history-legend" class="d-none mb-2" aria-live="polite">

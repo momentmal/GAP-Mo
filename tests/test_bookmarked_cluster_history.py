@@ -1,4 +1,7 @@
 import datetime as dt
+import io
+
+from PIL import Image
 
 from geo_activity_playground.core.datamodel import DB, Activity, TileVisit
 from geo_activity_playground.features.explorer.clustering import (
@@ -152,3 +155,19 @@ def test_dated_growth_map_compares_selected_region(client, app):
     page = client.get("/explorer/17/server-side").data
     assert b"Cluster growth to latest visit" in page
     assert b'type="date"' in page
+
+def test_growth_context_renders_only_current_visited_tiles(client, app):
+    _seed_clusters(app)
+    url = "/explorer/17/tile/17/{x}/{y}.png?color_strategy=history_context"
+    # This tile was explored, but belongs to no cluster at all.
+    visited = client.get(url.format(x=900, y=900))
+    assert visited.status_code == 200
+    image = Image.open(io.BytesIO(visited.data)).convert("RGBA")
+    r, g, b, alpha = image.getpixel((128, 128))
+    assert r == g == b and alpha > 0
+    missing = client.get(url.format(x=901, y=900))
+    assert missing.status_code == 200
+    assert Image.open(io.BytesIO(missing.data)).convert("RGBA").getchannel("A").getbbox() is None
+    page = client.get("/explorer/17/server-side").data
+    assert b'id="cluster-history-explored"' in page
+    assert b"Show explored tiles" in page

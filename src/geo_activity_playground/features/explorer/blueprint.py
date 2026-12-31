@@ -568,7 +568,14 @@ def make_explorer_blueprint(
         )
 
         result = _render_tile_image(
-            zoom, z, x, y, color_strategy, evolution_state, config
+            zoom,
+            z,
+            x,
+            y,
+            color_strategy,
+            evolution_state,
+            config,
+            context_only=request.args.get("color_strategy") == "history_context",
         )
         return _png_response(result)
 

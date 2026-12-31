@@ -93,6 +93,8 @@ function initClusterHistoryLayer(map, zoom) {
     const bookmark = byId('cluster-history-bookmark');
     const bookmarkGroup = byId('cluster-history-bookmark-group');
     const legend = byId('cluster-history-legend');
+    const exploredToggle = byId('cluster-history-explored');
+    const exploredGroup = byId('cluster-history-explored-group');
     const status = byId('cluster-history-status');
     const close = byId('close-cluster-history');
     let dates = [];
@@ -115,11 +117,29 @@ function initClusterHistoryLayer(map, zoom) {
         }
     });
 
+    const contextPane = map.createPane('cluster-history-context');
+    contextPane.style.zIndex = '390';
+    contextPane.style.pointerEvents = 'none';
+    const exploredBackground = L.tileLayer(
+        '/explorer/' + zoom + '/tile/{z}/{x}/{y}.png?color_strategy=history_context',
+        {pane: 'cluster-history-context', maxZoom: 19}
+    );
+    function syncExploredBackground() {
+        const comparing = active && mode.value === 'growth';
+        exploredGroup.classList.toggle('d-none', !comparing);
+        if (comparing && exploredToggle.checked) {
+            if (!map.hasLayer(exploredBackground)) exploredBackground.addTo(map);
+        } else if (map.hasLayer(exploredBackground)) {
+            exploredBackground.remove();
+        }
+    }
+    exploredToggle.addEventListener('change', syncExploredBackground);
+
     // Suppress live explorer/heatmap overlays while showing a historic
     // snapshot. Do not remove layers (that would change persisted preferences).
     const muted = new Map();
     function mute(layer) {
-        if (!active || typeof layer._url !== 'string' || !layer.setOpacity
+        if (!active || layer === exploredBackground || typeof layer._url !== 'string' || !layer.setOpacity
             || !/^\/(explorer|heatmap)\//.test(layer._url)) return;
         if (!muted.has(layer)) muted.set(layer, layer.options.opacity ?? 1);
         layer.setOpacity(0);
@@ -175,6 +195,7 @@ function initClusterHistoryLayer(map, zoom) {
         const comparing = mode.value === 'growth';
         legend.classList.toggle('d-none', !comparing);
         bookmarkGroup.classList.toggle('d-none', !comparing);
+        syncExploredBackground();
         status.textContent = controls.dataset.loading;
         timer = setTimeout(loadData, immediate ? 0 : 150);
     }
@@ -284,6 +305,7 @@ function initClusterHistoryLayer(map, zoom) {
         request?.abort();
         clusterLayer.clearLayers();
         clusterLayer.remove();
+        syncExploredBackground();
         restore();
         controls.classList.add('d-none');
         loadButton.classList.remove('d-none');
