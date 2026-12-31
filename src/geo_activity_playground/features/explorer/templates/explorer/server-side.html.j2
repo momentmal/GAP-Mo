@@ -79,12 +79,17 @@
             </div>
             <div id="cluster-history-legend" class="d-none mb-2" aria-live="polite">
                 <div class="d-flex flex-wrap gap-3 small">
-                    <span><span style="color:#71baff">■</span> {{ _('Original cluster') }}: <strong id="cluster-history-old">–</strong></span>
-                    <span><span style="color:#ffa64b">■</span> {{ _('New cluster tiles') }}: <strong id="cluster-history-new">–</strong></span>
-                    <span><span style="color:#e4da6a">■</span> {{ _('Connected former clusters') }}: <strong id="cluster-history-merged">–</strong></span>
-                    <span>{{ _('Latest cluster') }}: <strong id="cluster-history-total">–</strong> (<strong id="cluster-history-growth">–</strong>)</span>
+                    <span>{{ _('Cluster growth') }}: <strong id="cluster-history-growth">–</strong></span>
+                    <span>{{ _('Latest cluster') }}: <strong id="cluster-history-total">–</strong></span>
                 </div>
-                <p class="text-body-secondary small mb-0">{{ _('Original cluster is the largest connected predecessor of the selected current cluster at the cutoff. Growth includes former clusters that later joined it.') }}</p>
+                <details class="small mt-1">
+                    <summary class="text-body-secondary">{{ _('Details') }}</summary>
+                    <div class="d-flex flex-wrap gap-3 mt-1">
+                        <span><span style="color:#71baff">■</span> {{ _('Original cluster') }}: <strong id="cluster-history-old">–</strong></span>
+                        <span><span style="color:#ffa64b">■</span> {{ _('New cluster tiles') }}: <strong id="cluster-history-new">–</strong></span>
+                        <span><span style="color:#e4da6a">■</span> {{ _('Connected former clusters') }}: <strong id="cluster-history-merged">–</strong></span>
+                    </div>
+                </details>
             </div>
         </div>
         <p id="cluster-history-status" class="text-muted small mb-2" role="status"></p>
