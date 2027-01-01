@@ -156,6 +156,7 @@ def test_dated_growth_map_compares_selected_region(client, app):
     assert b"Cluster growth to latest visit" in page
     assert b'type="date"' in page
 
+
 def test_growth_context_renders_only_current_visited_tiles(client, app):
     _seed_clusters(app)
     url = "/explorer/17/tile/17/{x}/{y}.png?color_strategy=history_context"
@@ -167,7 +168,63 @@ def test_growth_context_renders_only_current_visited_tiles(client, app):
     assert r == g == b and alpha > 0
     missing = client.get(url.format(x=901, y=900))
     assert missing.status_code == 200
-    assert Image.open(io.BytesIO(missing.data)).convert("RGBA").getchannel("A").getbbox() is None
+    assert (
+        Image.open(io.BytesIO(missing.data)).convert("RGBA").getchannel("A").getbbox()
+        is None
+    )
     page = client.get("/explorer/17/server-side").data
     assert b'id="cluster-history-explored"' in page
     assert b"Show explored tiles" in page
+
+
+def test_ranked_cluster_history_merger_and_rank_switch(client, app):
+    from geo_activity_playground.features.explorer.clustering import (
+        get_ranked_cluster_size_history_df,
+    )
+
+    # Start with components A (3 tiles), B (2), and C (1). B overtakes A,
+    # then joins A, leaving C as the new second-largest cluster.
+    def cross(x, y):
+        return {(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)}
+
+    visits = [
+        set().union(
+            *(cross(x, 200) for x in [100, 101, 102, 106, 107]), cross(150, 200)
+        ),
+        cross(108, 200) | cross(109, 200),
+        cross(103, 200) | cross(104, 200) | cross(105, 200),
+    ]
+    with app.app_context():
+        seen = set()
+        for activity_id, tiles in enumerate(visits, 1):
+            time = dt.datetime(2026, 1, activity_id, 10)
+            DB.session.add(Activity(id=activity_id, name=f"Ride {activity_id}"))
+            for x, y in sorted(tiles - seen):
+                DB.session.add(
+                    TileVisit(
+                        zoom=17,
+                        tile_x=x,
+                        tile_y=y,
+                        first_activity_id=activity_id,
+                        first_time=time,
+                        last_activity_id=activity_id,
+                        last_time=time,
+                        visit_count=1,
+                    )
+                )
+            seen |= tiles
+        DB.session.commit()
+        compute_current_state_for_zoom(17)
+        mark_cluster_history_stale([17])
+        assert rebuild_cluster_history_if_stale(17)
+        history = get_ranked_cluster_size_history_df(17)
+        assert list(history.primary) == [3, 4, 10]
+        assert list(history.secondary) == [2, 3, 1]
+
+    # Chart is available independently of regional bookmarks.
+    page = client.get("/explorer/17/server-side")
+    assert b"/explorer/17/evolution/ranked-clusters.json" in page.data
+    spec = client.get("/explorer/17/evolution/ranked-clusters.json").get_json()["spec"]
+    assert spec
+    assert "Primary cluster (rank 1)" in str(spec)
+    assert "Secondary cluster (rank 2)" in str(spec)

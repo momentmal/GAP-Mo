@@ -203,15 +203,22 @@
         {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='square')) }}
     </div>
 </div>
-{% if bookmarks %}
-<h3 class="mb-2">{{ _('Bookmarked cluster history') }}</h3>
-<p class="text-body-secondary small">{{ _('Each curve follows the largest historical predecessor of the bookmarked cluster today, including growth when previously separate clusters merge. Point at the curve to see the date and size; scroll to zoom.') }}</p>
-{% for bookmark in bookmarks %}
-<div class="mb-4">
-    {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id)) }}
+<div class="row g-3 mb-4">
+    {% if bookmarks %}
+    <div class="col-lg-6">
+        <h3 class="mb-2">{{ _('Bookmarked cluster history') }}</h3>
+        {% for bookmark in bookmarks %}
+        <div class="mb-3">
+            {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id)) }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <div class="{{ 'col-lg-6' if bookmarks else 'col-12' }}">
+        <h3 class="mb-2">{{ _('Ranked cluster history') }}</h3>
+        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='ranked-clusters')) }}
+    </div>
 </div>
-{% endfor %}
-{% endif %}
 {% endif %}
 
 <h2 class="mb-3">{{ _('Tile coloring') }}</h2>
