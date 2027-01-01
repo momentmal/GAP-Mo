@@ -89,6 +89,8 @@ def test_bookmark_plot_routes_and_ui(client, app):
     response = client.get("/explorer/17/server-side")
     assert response.status_code == 200
     assert b"Bookmarked cluster history" in response.data
+    assert b"Cluster size history" in response.data
+    assert response.data.count(b"history: true") >= 5
     assert b"/explorer/17/evolution/bookmark/1.json" in response.data
     assert b"/explorer/17/evolution/bookmark/2.json" in response.data
     assert b"/explorer/17/evolution/bookmark/3.json" not in response.data
@@ -226,5 +228,5 @@ def test_ranked_cluster_history_merger_and_rank_switch(client, app):
     assert b"/explorer/17/evolution/ranked-clusters.json" in page.data
     spec = client.get("/explorer/17/evolution/ranked-clusters.json").get_json()["spec"]
     assert spec
-    assert "Primary cluster (rank 1)" in str(spec)
-    assert "Secondary cluster (rank 2)" in str(spec)
+    assert "Primary cluster" in str(spec)
+    assert "Secondary cluster" in str(spec)

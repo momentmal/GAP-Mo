@@ -180,3 +180,20 @@ div.vega-embed {
     height: 0.75rem;
     border-radius: 0.1875rem;
 }
+
+/* Explorer's history panels alone follow the active Bootstrap color mode. */
+.history-plot {
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.65rem;
+    background: var(--bs-tertiary-bg);
+    padding: 0;
+    min-width: 0;
+}
+.history-plot.vega-embed.has-actions {
+    padding-right: 0;
+}
+.history-plot.vega-embed > details {
+    right: 0.4rem;
+    top: 0.4rem;
+    z-index: 1;
+}

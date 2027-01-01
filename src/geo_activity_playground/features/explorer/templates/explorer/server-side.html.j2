@@ -194,13 +194,13 @@
 
 <div class="row mb-3">
     <div class="col-md-4">
-        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='tiles')) }}
+        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='tiles'), history=true) }}
     </div>
     <div class="col-md-4">
-        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='cluster')) }}
+        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='cluster'), history=true) }}
     </div>
     <div class="col-md-4">
-        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='square')) }}
+        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='square'), history=true) }}
     </div>
 </div>
 <div class="row g-3 mb-4">
@@ -209,14 +209,14 @@
         <h3 class="mb-2">{{ _('Bookmarked cluster history') }}</h3>
         {% for bookmark in bookmarks %}
         <div class="mb-3">
-            {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id)) }}
+            {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id), history=true) }}
         </div>
         {% endfor %}
     </div>
     {% endif %}
     <div class="{{ 'col-lg-6' if bookmarks else 'col-12' }}">
-        <h3 class="mb-2">{{ _('Ranked cluster history') }}</h3>
-        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='ranked-clusters')) }}
+        <h3 class="mb-2">{{ _('Cluster size history') }}</h3>
+        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='ranked-clusters'), history=true) }}
     </div>
 </div>
 {% endif %}

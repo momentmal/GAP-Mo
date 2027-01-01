@@ -937,7 +937,7 @@ def plot_tile_evolution(tiles: pd.DataFrame) -> str:
     tiles["count"] = np.arange(1, len(tiles) + 1)
     return to_vega(
         alt.Chart(tiles, title=_("Tiles"))
-        .mark_line(interpolate="step-after")
+        .mark_line(interpolate="step-after", strokeWidth=2, color="#5794df")
         .encode(
             alt.X("time", title=_("Time")), alt.Y("count", title=_("Number of tiles"))
         )
@@ -964,7 +964,7 @@ def plot_cluster_evolution(
     hover = alt.selection_point(
         fields=["time"], nearest=True, on="pointerover", empty=False, clear="pointerout"
     )
-    line = base.mark_line(interpolate="step-after")
+    line = base.mark_line(interpolate="step-after", strokeWidth=2, color="#5794df")
     selectors = base.mark_point(opacity=0).add_params(hover)
     points = base.mark_point(filled=True).encode(
         opacity=alt.condition(hover, alt.value(1), alt.value(0)), tooltip=tooltips
@@ -984,9 +984,9 @@ def plot_cluster_evolution(
 def plot_ranked_cluster_evolution(history: pd.DataFrame) -> str:
     if history.empty:
         return ""
-    primary, secondary = _("Primary cluster (rank 1)"), _("Secondary cluster (rank 2)")
+    primary, secondary = _("Primary cluster"), _("Secondary cluster")
     data = history.rename(columns={"primary": primary, "secondary": secondary})
-    base = alt.Chart(data, title=_("Primary and secondary cluster history"))
+    base = alt.Chart(data, title=_("Cluster size by rank"))
     hover = alt.selection_point(
         fields=["time"], nearest=True, on="pointerover", empty=False, clear="pointerout"
     )
@@ -998,7 +998,7 @@ def plot_ranked_cluster_evolution(history: pd.DataFrame) -> str:
     ]
     lines = (
         base.transform_fold([primary, secondary], as_=["rank", "size"])
-        .mark_line(interpolate="step-after")
+        .mark_line(interpolate="step-after", strokeWidth=2)
         .encode(
             x,
             alt.Y("size:Q", title=_("Cluster size"), scale=alt.Scale(zero=True)),
@@ -1006,7 +1006,7 @@ def plot_ranked_cluster_evolution(history: pd.DataFrame) -> str:
                 "rank:N",
                 title=None,
                 scale=alt.Scale(
-                    domain=[primary, secondary], range=["#478bdf", "#ec9a48"]
+                    domain=[primary, secondary], range=["#5794df", "#ec9a48"]
                 ),
                 legend=alt.Legend(orient="bottom"),
             ),
@@ -1030,7 +1030,7 @@ def plot_square_evolution(square_evolution: pd.DataFrame) -> str:
         return ""
     return to_vega(
         alt.Chart(square_evolution, title=_("Square"))
-        .mark_line(interpolate="step-after")
+        .mark_line(interpolate="step-after", strokeWidth=2, color="#5794df")
         .encode(
             alt.X("time", title=_("Time")),
             alt.Y("max_square_size", title=_("Maximum square size")),

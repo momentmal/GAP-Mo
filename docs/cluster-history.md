@@ -30,4 +30,4 @@ Load Cluster History, then use the dated slider or pick a start-of-day date (Jan
 
 ## Ranked cluster comparison
 
-The **Ranked cluster history** chart compares the largest and second-largest connected cluster at every historical point on shared axes. Unlike the bookmarked history, these curves follow rank rather than a fixed geographic region. The secondary curve can fall when its component merges into the primary cluster, and is zero if only one cluster exists.
+The **Cluster size history** chart compares the largest and second-largest connected cluster at every historical point on shared axes. Unlike the bookmarked history, these curves follow rank rather than a fixed geographic region. The secondary curve can fall when its component merges into the primary cluster, and is zero if only one cluster exists.
