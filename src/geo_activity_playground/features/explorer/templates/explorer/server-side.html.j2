@@ -209,7 +209,7 @@
         <h3 class="mb-2">{{ _('Bookmarked cluster history') }}</h3>
         {% for bookmark in bookmarks %}
         <div class="mb-3">
-            {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id), history=true) }}
+            {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id), history='bookmark') }}
         </div>
         {% endfor %}
     </div>

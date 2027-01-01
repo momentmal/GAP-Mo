@@ -90,7 +90,8 @@ def test_bookmark_plot_routes_and_ui(client, app):
     assert response.status_code == 200
     assert b"Bookmarked cluster history" in response.data
     assert b"Cluster size history" in response.data
-    assert response.data.count(b"history: true") >= 5
+    assert response.data.count(b"history: true") == 4
+    assert b'history: "bookmark"' in response.data
     assert b"/explorer/17/evolution/bookmark/1.json" in response.data
     assert b"/explorer/17/evolution/bookmark/2.json" in response.data
     assert b"/explorer/17/evolution/bookmark/3.json" not in response.data

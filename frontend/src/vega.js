@@ -8,7 +8,7 @@ import vegaEmbed from "vega-embed";
 // container size into the signal covers both.
 export function embedChart(target, spec, options = {}) {
   const { history = false, ...embedOptions } = options;
-  const historySpec = history ? styleHistoryChart(spec, getHistoryTheme()) : spec;
+  const historySpec = history ? styleHistoryChart(spec, getHistoryTheme(), history === "bookmark") : spec;
   return vegaEmbed(target, historySpec, embedOptions).then((result) => {
     if (history) {
       observeHistoryTheme(resolve(target), result.view);
@@ -62,7 +62,7 @@ function getHistoryTheme() {
     : { background: "#f8f9fa", text: "#495057", title: "#212529", grid: "#dee2e6", axis: "#adb5bd" };
 }
 
-export function styleHistoryChart(original, theme) {
+export function styleHistoryChart(original, theme, reserveLegend = false) {
   const spec = structuredClone(original);
   const reference = (key) => ({ signal: `historyTheme.${key}` });
   spec.signals = [...(spec.signals ?? []), { name: "historyTheme", value: theme }];
@@ -70,7 +70,8 @@ export function styleHistoryChart(original, theme) {
   spec.autosize = { type: "fit", contains: "padding", resize: true };
   // Fit includes labels, title and legend: every chart has the same total height.
   spec.height = 330;
-  spec.padding = { left: 12, top: 10, right: 12, bottom: 10 };
+  // Match the plot baseline of adjacent ranked charts, which use one legend row.
+  spec.padding = { left: 12, top: 10, right: 12, bottom: reserveLegend ? 29 : 10 };
   spec.config = { ...spec.config, font: "system-ui, sans-serif", style: { ...spec.config?.style, cell: { stroke: "transparent" } } };
   for (const axis of spec.axes ?? []) {
     axis.labelColor = reference("text");

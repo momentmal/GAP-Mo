@@ -33,7 +33,7 @@
             }
             target.textContent = "";
             target.classList.remove("text-body-secondary");
-            embedChart("#{{ id }}", payload.spec{% if history %}, { history: true }{% endif %});
+            embedChart("#{{ id }}", payload.spec{% if history %}, { history: {{ history|tojson }} }{% endif %});
         })
         .catch(console.error);
 </script>
