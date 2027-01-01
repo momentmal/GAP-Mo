@@ -197,3 +197,44 @@ div.vega-embed {
     top: 0.4rem;
     z-index: 1;
 }
+
+.cluster-history-comparison {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+}
+@media (min-width: 992px) {
+    .cluster-history-comparison.has-bookmarks {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas: "lh rh" "lc rc" "lp rp";
+    }
+    .cluster-left-heading { grid-area: lh; }
+    .cluster-left-controls { grid-area: lc; }
+    .cluster-left-plot { grid-area: lp; }
+    .cluster-right-heading { grid-area: rh; }
+    .cluster-right-controls { grid-area: rc; }
+    .cluster-right-plot { grid-area: rp; }
+    .cluster-history-comparison:not(.has-bookmarks) {
+        grid-template-areas: "rh" "rc" "rp";
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.cluster-series-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 0.4rem 0.8rem;
+    padding: 0.15rem 0;
+    min-width: 0;
+}
+.cluster-series-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+.cluster-right-plot { min-width: 0; }
+.cluster-series-swatch { width: 0.9rem; height: 0.18rem; border-radius: 0.1rem; }
+#cluster-history-comparison-empty { height: 332px; }

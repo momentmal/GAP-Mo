@@ -203,22 +203,26 @@
         {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='square'), history=true) }}
     </div>
 </div>
-<div class="row g-3 mb-4">
+<div class="cluster-history-comparison mb-4{% if bookmarks %} has-bookmarks{% endif %}" id="cluster-history-comparison"
+     data-url="{{ url_for('.cluster_comparison_plot', zoom=zoom) }}"
+     data-empty="{{ _('No cluster history available') }}"
+     data-none="{{ _('Select at least one cluster') }}"
+     data-error="{{ _('Could not load cluster history. Try again.') }}">
     {% if bookmarks %}
-    <div class="col-lg-6">
-        <h3 class="mb-2">{{ _('Bookmarked cluster history') }}</h3>
-        {% for bookmark in bookmarks %}
-        <div class="mb-3">
-            {{ fetched_vega(url_for('.bookmark_evolution_plot', zoom=zoom, bookmark_id=bookmark.id), history='bookmark') }}
-        </div>
-        {% endfor %}
-    </div>
+    <h3 class="cluster-left-heading mb-0">{{ _('Bookmarked cluster history') }}</h3>
+    <fieldset id="cluster-history-radio-controls" class="cluster-left-controls cluster-series-controls" aria-label="{{ _('Bookmarked cluster history') }}"></fieldset>
+    <div id="cluster-history-bookmark-plot" class="cluster-left-plot history-plot">{{ _('Loading …') }}</div>
     {% endif %}
-    <div class="{{ 'col-lg-6' if bookmarks else 'col-12' }}">
-        <h3 class="mb-2">{{ _('Cluster size history') }}</h3>
-        {{ fetched_vega(url_for('.evolution_plot', zoom=zoom, plot='ranked-clusters'), history=true) }}
+    <h3 class="cluster-right-heading mb-0">{{ _('Cluster size history') }}</h3>
+    <fieldset id="cluster-history-checkbox-controls" class="cluster-right-controls cluster-series-controls" aria-label="{{ _('Cluster size history') }}"></fieldset>
+    <div class="cluster-right-plot">
+        <div id="cluster-history-comparison-plot" class="history-plot">{{ _('Loading …') }}</div>
+        <div id="cluster-history-comparison-empty" class="history-plot d-none text-body-secondary text-center p-4" role="status">{{ _('Select at least one cluster') }}</div>
     </div>
 </div>
+<script type="module">
+    mountClusterHistoryCharts(document.getElementById("cluster-history-comparison"));
+</script>
 {% endif %}
 
 <h2 class="mb-3">{{ _('Tile coloring') }}</h2>

@@ -466,6 +466,55 @@ def make_explorer_blueprint(
         spec = plot_cluster_evolution(history, bookmark.name, _("Cluster size"))
         return {"spec": json.loads(spec) if spec else None}
 
+    @blueprint.route("/<int:zoom>/evolution/cluster-comparison.json")
+    def cluster_comparison_plot(zoom: int) -> ResponseReturnValue:
+        rebuild_cluster_history_if_stale(zoom)
+        if is_cluster_history_stale(zoom):
+            return {"series": [], "spec": None}
+        ranked = get_ranked_cluster_size_history_df(zoom)
+        if ranked.empty:
+            return {"series": [], "spec": None}
+        series = [{"id": "primary", "label": _("Primary cluster"), "color": "#5794df"}]
+        histories = [ranked.set_index("time").primary.rename("primary")]
+        colors = [
+            "#ec9a48",
+            "#46bfa6",
+            "#b59ce5",
+            "#df748f",
+            "#a4b95d",
+            "#4daac9",
+            "#d8b45a",
+        ]
+        bookmarks = DB.session.scalars(
+            sqlalchemy.select(ExplorerTileBookmark)
+            .where(ExplorerTileBookmark.zoom == zoom)
+            .order_by(ExplorerTileBookmark.id)
+        ).all()
+        for bookmark in bookmarks:
+            history = get_bookmarked_cluster_size_history_df(
+                zoom, (bookmark.tile_x, bookmark.tile_y)
+            )
+            if history.empty:
+                continue
+            series_id = f"bookmark_{bookmark.id}"
+            color = colors[(len(series) - 1) % len(colors)]
+            series.append({"id": series_id, "label": bookmark.name, "color": color})
+            histories.append(
+                history.set_index("time").max_cluster_size.rename(series_id)
+            )
+        # Align the series on the union of their change dates, carrying the
+        # last value forward. A snapshot belongs to its own historical date.
+        history = (
+            pd.concat(histories, axis=1)
+            .sort_index()
+            .ffill()
+            .fillna(0)
+            .astype(int)
+            .reset_index()
+        )
+        spec = plot_cluster_comparison(history, series)
+        return {"series": series, "spec": json.loads(spec) if spec else None}
+
     @blueprint.after_request
     def add_cors_headers(response: Response) -> Response:
         response.headers["Access-Control-Allow-Origin"] = "*"
@@ -1023,6 +1072,62 @@ def plot_ranked_cluster_evolution(history: pd.DataFrame) -> str:
         .transform_filter(hover)
     )
     return to_vega(alt.layer(lines, selectors, rule).interactive(bind_y=False))
+
+
+def plot_cluster_comparison(history: pd.DataFrame, series: list[dict[str, str]]) -> str:
+    if history.empty:
+        return ""
+    ids = [item["id"] for item in series]
+    visible = alt.param(name="visibleClusterIds", value=ids)
+    hover = alt.selection_point(
+        fields=["time"], nearest=True, on="pointerover", empty=False, clear="pointerout"
+    )
+    # The controls provide the legend, so the two plot areas have the same height.
+    base = (
+        alt.Chart(history)
+        .transform_fold(ids[1:] + ids[:1], as_=["series_id", "size"])
+        .transform_filter("indexof(visibleClusterIds, datum.series_id) >= 0")
+        .transform_lookup(
+            lookup="series_id",
+            from_=alt.LookupData(alt.Data(values=series), "id", ["label"]),
+        )
+        .encode(
+            alt.X("time:T", title=_("Time")),
+            alt.Y("size:Q", title=_("Cluster size"), scale=alt.Scale(zero=True)),
+            alt.Color(
+                "series_id:N",
+                scale=alt.Scale(domain=ids, range=[item["color"] for item in series]),
+                legend=None,
+            ),
+            alt.StrokeDash(
+                "series_id:N",
+                scale=alt.Scale(domain=ids, range=[[6, 3]] + [[1, 0]] * (len(ids) - 1)),
+                legend=None,
+            ),
+        )
+    )
+    tooltips = [
+        alt.Tooltip("time:T", title=_("Time"), format="%Y-%m-%d %H:%M"),
+        alt.Tooltip("label:N", title=_("Cluster")),
+        alt.Tooltip("size:Q", title=_("Cluster size"), format="d"),
+    ]
+    lines = base.mark_line(interpolate="step-after", strokeWidth=2).encode(
+        tooltip=tooltips
+    )
+    selectors = (
+        alt.Chart(history)
+        .mark_point(opacity=0)
+        .encode(alt.X("time:T", title=_("Time")))
+        .add_params(hover)
+    )
+    points = base.mark_point(filled=True).encode(
+        opacity=alt.condition(hover, alt.value(1), alt.value(0)), tooltip=tooltips
+    )
+    return to_vega(
+        alt.layer(lines, selectors, points)
+        .add_params(visible)
+        .interactive(bind_y=False)
+    )
 
 
 def plot_square_evolution(square_evolution: pd.DataFrame) -> str:

@@ -90,11 +90,34 @@ def test_bookmark_plot_routes_and_ui(client, app):
     assert response.status_code == 200
     assert b"Bookmarked cluster history" in response.data
     assert b"Cluster size history" in response.data
-    assert response.data.count(b"history: true") == 4
-    assert b'history: "bookmark"' in response.data
-    assert b"/explorer/17/evolution/bookmark/1.json" in response.data
-    assert b"/explorer/17/evolution/bookmark/2.json" in response.data
-    assert b"/explorer/17/evolution/bookmark/3.json" not in response.data
+    assert response.data.count(b"history: true") == 3
+    assert b"cluster-history-radio-controls" in response.data
+    assert b"cluster-history-checkbox-controls" in response.data
+    assert b"/explorer/17/evolution/cluster-comparison.json" in response.data
+    comparison = client.get("/explorer/17/evolution/cluster-comparison.json").get_json()
+    assert [item["id"] for item in comparison["series"]] == [
+        "primary",
+        "bookmark_1",
+        "bookmark_2",
+    ]
+    assert [item["label"] for item in comparison["series"]] == [
+        "Primary cluster",
+        "Region",
+        "Other region",
+    ]
+    comparison_spec = comparison["spec"]
+    signal = next(
+        s for s in comparison_spec["signals"] if s["name"] == "visibleClusterIds"
+    )
+    assert signal["value"] == ["primary", "bookmark_1", "bookmark_2"]
+    aligned = next(
+        d["values"]
+        for d in comparison_spec["data"]
+        if d.get("values") and "bookmark_1" in d["values"][0]
+    )
+    assert aligned[-1]["primary"] == 10
+    assert aligned[-1]["bookmark_1"] == 6
+    assert aligned[-1]["bookmark_2"] == 10
 
     response = client.get("/explorer/17/evolution/bookmark/1.json")
     assert response.status_code == 200
@@ -226,7 +249,10 @@ def test_ranked_cluster_history_merger_and_rank_switch(client, app):
 
     # Chart is available independently of regional bookmarks.
     page = client.get("/explorer/17/server-side")
-    assert b"/explorer/17/evolution/ranked-clusters.json" in page.data
+    assert b"/explorer/17/evolution/cluster-comparison.json" in page.data
+    assert b"cluster-history-radio-controls" not in page.data
+    comparison = client.get("/explorer/17/evolution/cluster-comparison.json").get_json()
+    assert [item["id"] for item in comparison["series"]] == ["primary"]
     spec = client.get("/explorer/17/evolution/ranked-clusters.json").get_json()["spec"]
     assert spec
     assert "Primary cluster" in str(spec)

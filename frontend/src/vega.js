@@ -8,7 +8,7 @@ import vegaEmbed from "vega-embed";
 // container size into the signal covers both.
 export function embedChart(target, spec, options = {}) {
   const { history = false, ...embedOptions } = options;
-  const historySpec = history ? styleHistoryChart(spec, getHistoryTheme(), history === "bookmark") : spec;
+  const historySpec = history ? styleHistoryChart(spec, getHistoryTheme()) : spec;
   return vegaEmbed(target, historySpec, embedOptions).then((result) => {
     if (history) {
       observeHistoryTheme(resolve(target), result.view);
@@ -62,7 +62,7 @@ function getHistoryTheme() {
     : { background: "#f8f9fa", text: "#495057", title: "#212529", grid: "#dee2e6", axis: "#adb5bd" };
 }
 
-export function styleHistoryChart(original, theme, reserveLegend = false) {
+export function styleHistoryChart(original, theme) {
   const spec = structuredClone(original);
   const reference = (key) => ({ signal: `historyTheme.${key}` });
   spec.signals = [...(spec.signals ?? []), { name: "historyTheme", value: theme }];
@@ -70,8 +70,7 @@ export function styleHistoryChart(original, theme, reserveLegend = false) {
   spec.autosize = { type: "fit", contains: "padding", resize: true };
   // Fit includes labels, title and legend: every chart has the same total height.
   spec.height = 330;
-  // Match the plot baseline of adjacent ranked charts, which use one legend row.
-  spec.padding = { left: 12, top: 10, right: 12, bottom: reserveLegend ? 29 : 10 };
+  spec.padding = { left: 12, top: 10, right: 12, bottom: 10 };
   spec.config = { ...spec.config, font: "system-ui, sans-serif", style: { ...spec.config?.style, cell: { stroke: "transparent" } } };
   for (const axis of spec.axes ?? []) {
     axis.labelColor = reference("text");
@@ -104,4 +103,81 @@ function observeHistoryTheme(element, view) {
     view.signal("historyTheme", getHistoryTheme()).runAsync().catch(console.error);
   });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+}
+
+// One fetched series set drives both charts. Stable series IDs in the Vega
+// signal make the radio and checkbox controls independent, including zoom.
+export async function mountClusterHistoryCharts(root) {
+  const left = root.querySelector("#cluster-history-bookmark-plot");
+  const right = root.querySelector("#cluster-history-comparison-plot");
+  const empty = root.querySelector("#cluster-history-comparison-empty");
+  const radios = root.querySelector("#cluster-history-radio-controls");
+  const checks = root.querySelector("#cluster-history-checkbox-controls");
+  const control = (parent, item, type, checked, onChanged) => {
+    const label = document.createElement("label");
+    label.className = "cluster-series-control";
+    const input = document.createElement("input");
+    input.type = type;
+    input.name = `cluster-history-${type}`;
+    input.className = "form-check-input m-0";
+    input.value = item.id;
+    input.checked = checked;
+    input.addEventListener("change", onChanged);
+    const swatch = document.createElement("span");
+    swatch.className = "cluster-series-swatch";
+    if (item.id === "primary") {
+      swatch.style.borderTop = `2px dashed ${item.color}`;
+    } else {
+      swatch.style.backgroundColor = item.color;
+    }
+    swatch.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.textContent = item.label;
+    label.append(input, swatch, text);
+    parent.append(label);
+    return input;
+  };
+  const specWithSelection = (spec, ids) => {
+    const copy = structuredClone(spec);
+    const signal = copy.signals.find((s) => s.name === "visibleClusterIds");
+    if (!signal) throw Error("Missing visibleClusterIds signal");
+    signal.value = ids;
+    return copy;
+  };
+  try {
+    const result = await fetch(root.dataset.url);
+    if (!result.ok) throw Error(`HTTP ${result.status}`);
+    const { spec, series } = await result.json();
+    if (!spec || series.length === 0) {
+      right.textContent = root.dataset.empty;
+      if (left) left.textContent = root.dataset.empty;
+      return;
+    }
+    right.textContent = "";
+    const rightResult = await embedChart(right, specWithSelection(spec, series.map((item) => item.id)), { history: true });
+    const allChecks = [];
+    const updateRight = () => {
+      const ids = allChecks.filter((input) => input.checked).map((input) => input.value);
+      right.classList.toggle("d-none", ids.length === 0);
+      empty.classList.toggle("d-none", ids.length > 0);
+      if (ids.length > 0) rightResult.view.signal("visibleClusterIds", ids).runAsync().catch(console.error);
+    };
+    for (const item of series) allChecks.push(control(checks, item, "checkbox", true, updateRight));
+    const bookmarks = series.filter((item) => item.id !== "primary");
+    if (left && bookmarks.length > 0) {
+      left.textContent = "";
+      const leftResult = await embedChart(left, specWithSelection(spec, [bookmarks[0].id]), { history: true });
+      for (const [index, item] of bookmarks.entries()) {
+        control(radios, item, "radio", index === 0, (event) => {
+          if (event.target.checked) leftResult.view.signal("visibleClusterIds", [item.id]).runAsync().catch(console.error);
+        });
+      }
+    } else if (left) {
+      left.textContent = root.dataset.empty;
+    }
+  } catch (error) {
+    console.error(error);
+    right.textContent = root.dataset.error;
+    if (left) left.textContent = root.dataset.error;
+  }
 }
